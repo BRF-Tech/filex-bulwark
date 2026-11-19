@@ -1,0 +1,19 @@
+{
+  "name": "filex-bulwark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "filex for Bulwark Mail: save attachments and messages to filex, and send large files as filex links.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
+    "test": "vitest run",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "fflate": "0.8.2",
+    "vitest": "3.2.4"
+  }
+}

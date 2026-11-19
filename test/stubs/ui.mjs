@@ -1,0 +1,21 @@
+const component = (name) => {
+  const fn = () => null;
+  Object.defineProperty(fn, 'name', { value: name });
+  return fn;
+};
+export const Alert = component('Alert');
+export const Button = component('Button');
+export const DialogButtons = component('DialogButtons');
+export const Field = component('Field');
+export const Input = component('Input');
+export const ProgressBar = component('ProgressBar');
+export const Row = component('Row');
+export const Section = component('Section');
+export const Stack = component('Stack');
+export const Text = component('Text');
+export const Breadcrumbs = component('Breadcrumbs');
+export const EmptyState = component('EmptyState');
+export const FileIcon = component('FileIcon');
+export const List = component('List');
+export const ListRow = component('ListRow');
+export const Loading = component('Loading');
