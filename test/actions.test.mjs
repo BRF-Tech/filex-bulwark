@@ -37,7 +37,7 @@ describe('saveAttachment', () => {
     const api = fakeApi({ filex, email: { attachments: { 'm1/b1': { name: 'invoice.pdf', type: 'application/pdf', size: 3, data: bytes(3).buffer } } } });
     const r = await saveAttachment(api, { emailId: 'm1', blobId: 'b1', name: 'invoice.pdf' });
     expect(r.address).toBe('Files://Mail attachments/invoice (2).pdf');
-    expect(r.openUrl).toBe('https://files.example.com/explore#Files/Mail%20attachments');
+    expect(r.openUrl).toBe('https://files.example.com/drive/explore?select=Files%3A%2F%2FMail%20attachments%2Finvoice%20(2).pdf#Files/Mail%20attachments');
     expect(filex.nodes.get('Files://Mail attachments/invoice (2).pdf').data.length).toBe(3);
   });
 

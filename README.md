@@ -33,7 +33,8 @@ apply, and filex may ask you to sign in once in a new tab.
 ## Connecting
 
 1. In filex, open your account menu > **API keys** and create a key with
-   *Read*, *Write* and *Delete*.
+   *Read* and *Write*. The plugin never deletes anything, so *Delete* is not
+   needed.
 2. In Bulwark, open *Settings > Plugins > filex*, enter your filex address and
    choose **Connect filex**. Bulwark asks for the key in its own window.
 

@@ -44,7 +44,7 @@ async function saveBytes(api, name, data, onProgress, folder) {
   const target = folder || await resolveFolder(api, base, settingsOf(api).uploadFolder);
   const finalName = await freeNameIn(api, base, target, name);
   const address = await uploadFile(api, base, target, finalName, data, { onProgress });
-  return { address, folder: parentOf(address).folder, name: finalName, openUrl: explorerUrl(base, parentOf(address).folder) };
+  return { address, folder: parentOf(address).folder, name: finalName, openUrl: explorerUrl(base, parentOf(address).folder, address) };
 }
 
 /** Saves one attachment of a message. */

@@ -76,11 +76,16 @@ export function folderSegments(setting) {
     .filter((s) => s && s !== '.' && s !== '..');
 }
 
-/** The web app address of a folder (or of the folder a file is in). */
-export function explorerUrl(base, folderAddress) {
+/**
+ * The web app address of a folder, with a file in it selected when given:
+ * `<base>/drive/explore?select=<file>#<storage>/<folder>` (filex's own link
+ * form, docs/UPLOADERS.md).
+ */
+export function explorerUrl(base, folderAddress, fileAddress) {
   const { storage, path } = splitAddress(folderAddress);
   const hash = [storage, ...path.split('/').filter(Boolean)].map(encodeURIComponent).join('/');
-  return `${base}/explore#${hash}`;
+  const select = fileAddress ? `?select=${encodeURIComponent(fileAddress)}` : '';
+  return `${base}/drive/explore${select}#${hash}`;
 }
 
 /**

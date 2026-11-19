@@ -8,7 +8,7 @@
 //   BULWARK_USER           a test account
 //   BULWARK_PASSWORD_FILE  a file holding its password
 //   FILEX_URL              the filex the plugin connects to
-//   FILEX_KEY_FILE         a file holding a filex API key (Read, Write, Delete)
+//   FILEX_KEY_FILE         a file holding a filex API key (Read, Write)
 //   TEST_SUBJECT           subject of a message in the inbox with a PDF attachment
 //   TEST_ATTACHMENT        that attachment's name
 //   PICK                   "folder/file" to pick in the attach steps

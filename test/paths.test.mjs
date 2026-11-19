@@ -38,7 +38,8 @@ describe('addresses', () => {
     expect(folderSegments('../..//x')).toEqual(['x']);
   });
   it('builds the explorer address with each segment encoded', () => {
-    expect(explorerUrl('https://f.example.com', 'Files://Mail attachments/50% #1')).toBe('https://f.example.com/explore#Files/Mail%20attachments/50%25%20%231');
+    expect(explorerUrl('https://f.example.com', 'Files://Mail attachments/50% #1')).toBe('https://f.example.com/drive/explore#Files/Mail%20attachments/50%25%20%231');
+    expect(explorerUrl('https://f.example.com', 'Files://Docs', 'Files://Docs/a b.pdf')).toBe('https://f.example.com/drive/explore?select=Files%3A%2F%2FDocs%2Fa%20b.pdf#Files/Docs');
   });
 });
 
