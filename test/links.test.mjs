@@ -16,7 +16,7 @@ describe('linkSnippet', () => {
     const s = linkSnippet(t, { name: 'a.zip', size: 5 * 1024 * 1024, url: 'https://f.example.com/s/abc', expiresAt: '2026-11-26T12:00:00Z', pin: '12345678' }, 'en');
     expect(s.html).toContain('available until November 26, 2026');
     expect(s.html).toContain('PIN: 12345678');
-    expect(s.text).toContain('a.zip (5.0 MB, available until November 26, 2026): https://f.example.com/s/abc');
+    expect(s.text).toContain('a.zip (5 MB, available until November 26, 2026): https://f.example.com/s/abc');
     expect(s.text).toContain('PIN: 12345678');
   });
 
@@ -28,5 +28,15 @@ describe('linkSnippet', () => {
   it('puts no link that is not http(s)', () => {
     expect(safeLink('javascript:alert(1)')).toBe('');
     expect(linkSnippet(t, { name: 'x', size: 1, url: 'javascript:alert(1)' }, 'en')).toEqual({ html: '', text: '' });
+  });
+});
+
+describe('formatSize', () => {
+  it('writes numbers in the interface language', async () => {
+    const { formatSize } = await import('../src/lib/format.js');
+    expect(formatSize(11.1 * 1024, 'en')).toBe('11.1 KB');
+    expect(formatSize(11.1 * 1024, 'tr')).toBe('11,1 KB');
+    expect(formatSize(25 * 1024 * 1024, 'tr')).toBe('25 MB');
+    expect(formatSize(700, 'en')).toBe('700 B');
   });
 });

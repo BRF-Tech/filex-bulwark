@@ -30,7 +30,7 @@ export function safeLink(url) {
 export function linkSnippet(t, { name, size, url, expiresAt, pin }, locale) {
   const href = safeLink(url);
   if (!href) return { html: '', text: '' };
-  const sizeText = formatSize(size);
+  const sizeText = formatSize(size, locale);
   const until = expiresAt ? t('link.until', { date: formatDate(expiresAt, locale) }) : '';
   const pinText = pin ? t('link.pin', { pin }) : '';
   const details = [sizeText, until].filter(Boolean).join(', ');

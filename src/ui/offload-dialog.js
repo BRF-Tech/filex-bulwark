@@ -7,7 +7,7 @@ import { Alert, DialogButtons, ProgressBar, Stack, Text } from '@plugin-host/ui'
 import hostApi from '@plugin-host';
 import { offloadFile, settingsOf } from '../lib/actions.js';
 import { errorText } from '../lib/errors.js';
-import { formatSize, percent } from '../lib/format.js';
+import { formatSize, localeOf, percent } from '../lib/format.js';
 
 export function OffloadDialog({ fileId, name, size, onResult }) {
   const api = hostApi;
@@ -50,7 +50,7 @@ export function OffloadDialog({ fileId, name, size, onResult }) {
   ];
 
   return h(Stack, { gap: 3 },
-    h(Text, null, t('offload.question', { name, size: formatSize(size) })),
+    h(Text, null, t('offload.question', { name, size: formatSize(size, localeOf(api)) })),
     h(Text, { tone: 'muted', size: 'xs' }, t('offload.where', { folder: settingsOf(api).uploadFolder })),
     working
       ? h(Stack, { gap: 2 },

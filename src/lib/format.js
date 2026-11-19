@@ -2,7 +2,8 @@
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
-export function formatSize(bytes) {
+/** "12 MB", "11.1 KB" ("11,1 KB" in Turkish): numbers in the interface language. */
+export function formatSize(bytes, locale) {
   const n = Number(bytes);
   if (!Number.isFinite(n) || n < 0) return '';
   let value = n;
@@ -12,7 +13,19 @@ export function formatSize(bytes) {
     unit += 1;
   }
   const digits = unit === 0 || value >= 100 ? 0 : 1;
-  return `${value.toFixed(digits)} ${UNITS[unit]}`;
+  let text;
+  try {
+    text = new Intl.NumberFormat(locale || 'en', { maximumFractionDigits: digits }).format(value);
+  } catch {
+    text = String(Math.round(value * 10 ** digits) / 10 ** digits);
+  }
+  return `${text} ${UNITS[unit]}`;
+}
+
+/** The interface language of the plugin api, for numbers and dates. */
+export function localeOf(api) {
+  const i18n = api && api.i18n;
+  return (i18n && (i18n.locale || (i18n.getLocale && i18n.getLocale()))) || 'en';
 }
 
 /** A date for the message body, in the interface language ("26 November 2026"). */

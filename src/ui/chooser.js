@@ -8,7 +8,7 @@ import { Alert, Breadcrumbs, DialogButtons, EmptyState, FileIcon, List, ListRow,
 import hostApi from '@plugin-host';
 import { listFolder, serverBase, storages } from '../lib/client.js';
 import { errorText } from '../lib/errors.js';
-import { formatSize } from '../lib/format.js';
+import { formatSize, localeOf } from '../lib/format.js';
 import { joinAddress, splitAddress } from '../lib/paths.js';
 
 const LAST_FOLDER_KEY = 'lastFolder';
@@ -149,7 +149,7 @@ export function Chooser({ mode, onResult }) {
       title: entry.basename,
       icon: h(FileIcon, { name: entry.basename, folder }),
       folder,
-      meta: folder ? [] : [formatSize(entry.size)],
+      meta: folder ? [] : [formatSize(entry.size, localeOf(api))],
       selected: on,
       checked: mode === 'file' && !folder ? on : undefined,
       onCheck: mode === 'file' && !folder ? () => toggle(entry) : undefined,
@@ -167,6 +167,6 @@ export function Chooser({ mode, onResult }) {
       : rows.length
         ? h(List, { label: t('chooser.where') }, rows)
         : (error ? null : h(EmptyState, { icon: 'folder', title: mode === 'folder' ? t('chooser.noFolders') : t('chooser.empty'), compact: true })),
-    tooLarge ? h(Text, { tone: 'muted', size: 'xs' }, t('chooser.tooLarge', { size: formatSize(ATTACH_LIMIT) })) : null,
+    tooLarge ? h(Text, { tone: 'muted', size: 'xs' }, t('chooser.tooLarge', { size: formatSize(ATTACH_LIMIT, localeOf(api)) })) : null,
     h(DialogButtons, { buttons, onClick: click }));
 }

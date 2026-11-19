@@ -2,6 +2,7 @@
 // filex, and turn a file the user is attaching into a filex link.
 
 import { createLink, downloadFile, serverBase } from './client.js';
+import { localeOf } from './format.js';
 import { linkSnippet } from './links.js';
 import { explorerUrl, parentOf, safeFileName } from './paths.js';
 import { freeNameIn, resolveFolder, uploadFile } from './upload.js';
@@ -90,7 +91,7 @@ export async function attachFiles(api, composerId, files) {
 export async function insertLinks(api, composerId, files) {
   const s = settingsOf(api);
   const base = await serverBase(api);
-  const locale = (api.i18n && (api.i18n.locale || (api.i18n.getLocale && api.i18n.getLocale()))) || 'en';
+  const locale = localeOf(api);
   const parts = [];
   for (const f of files) {
     const link = await createLink(api, base, f.path, { days: s.linkDays, pin: s.linkPin });
@@ -120,7 +121,7 @@ export async function offloadFile(api, fileId, file, onProgress, onStage) {
   const address = await uploadFile(api, base, folder, name, file, { onProgress });
   if (onStage) onStage('linking');
   const link = await createLink(api, base, address, { days: s.linkDays, pin: s.linkPin });
-  const locale = (api.i18n && (api.i18n.locale || (api.i18n.getLocale && api.i18n.getLocale()))) || 'en';
+  const locale = localeOf(api);
   const snippet = linkSnippet(api.i18n.t, { name: file.name || name, size: file.size, url: link.url, expiresAt: link.expiresAt, pin: link.pin }, locale);
   return { externalAttachment: true, html: snippet.html, text: snippet.text, fileId };
 }
