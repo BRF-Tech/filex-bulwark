@@ -19,6 +19,15 @@ export function settingsOf(api) {
   };
 }
 
+/**
+ * A bare media type for a mail blob: filex reports `text/plain; charset=utf-8`,
+ * the webmail takes `text/plain` only.
+ */
+export function mediaType(value) {
+  const bare = String(value || '').split(';')[0].trim().toLowerCase();
+  return /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(bare) ? bare : 'application/octet-stream';
+}
+
 /** `Subject.eml`, or a dated name for a message without a subject. */
 export function emlName(subject, now = new Date()) {
   const base = String(subject || '').trim() || `Message ${now.toISOString().slice(0, 10)}`;
@@ -64,7 +73,7 @@ export async function attachFiles(api, composerId, files) {
   for (const f of files) {
     try {
       const bytes = await downloadFile(api, base, f.path);
-      const type = f.type || 'application/octet-stream';
+      const type = mediaType(f.type);
       const blob = await api.jmap.uploadBlob(bytes, f.name, type);
       const ok = await api.composer.attach(composerId, { blobId: blob.blobId, name: f.name, type: blob.type || type, size: blob.size || f.size });
       if (ok === false) refused.push(f.name);

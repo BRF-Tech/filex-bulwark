@@ -59,6 +59,16 @@ describe('attach from filex', () => {
     expect(blob).toMatchObject({ blobId: 'blob-a.pdf', name: 'a.pdf', type: 'application/pdf', size: 5 });
   });
 
+  it('hands the composer a bare media type', async () => {
+    const filex = fakeFilex();
+    filex.nodes.set('Files://n.txt', { type: 'file', data: new Uint8Array(3) });
+    const api = fakeApi({ filex });
+    api.dialogAnswers = [{ action: 'attach', files: [{ path: 'Files://n.txt', name: 'n.txt', size: 3, type: 'text/plain; charset=utf-8' }] }];
+    await onAction(api, { surface: 'composer-attach-menu', actionId: 'from-filex', context: { composerId: 'c1' } });
+    expect(api.calls('jmap.uploadBlob')[0].args[2]).toBe('text/plain');
+    expect(api.calls('composer.attach')[0].args[1].type).toBe('text/plain');
+  });
+
   it('warns about files the composer refused', async () => {
     const filex = fakeFilex();
     filex.nodes.set('Files://a.pdf', { type: 'file', data: new Uint8Array(5) });
