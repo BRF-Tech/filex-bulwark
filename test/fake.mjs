@@ -14,7 +14,7 @@ export function translate(locale = 'en') {
 }
 
 /** An in-memory filex: storages, folders, files, staged uploads, links. */
-export function fakeFilex({ storage = 'Files', chunkSize = 8 * 1024 * 1024, user = { email: 'me@example.com', display_name: 'Me', username: 'me' } } = {}) {
+export function fakeFilex({ storage = 'Files', chunkSize = 8 * 1024 * 1024, user = { email: 'me@example.com', display_name: 'Me', username: 'me' }, allow = true } = {}) {
   const nodes = new Map([[`${storage}://`, { type: 'dir' }]]);
   const uploads = new Map();
   const shares = [];
@@ -51,6 +51,13 @@ export function fakeFilex({ storage = 'Files', chunkSize = 8 * 1024 * 1024, user
     log.push({ method, path: pathname + u.search, headers: init.headers || {} });
     if (fail[pathname]) return json(fail[pathname], { error: 'forced' });
     if (pathname === '/api/auth/me') return json(200, { user });
+    // "Allow" (filex 0.63): a filex before it has no such route.
+    if (pathname === '/api/auth/connect/exchange' && method === 'POST') {
+      if (!allow) return json(404, { error: 'no route' });
+      const req = JSON.parse(init.body || '{}');
+      if (req.code !== 'good-code' || !req.verifier || !req.redirect_uri) return json(400, { error: 'unknown or expired authorization' });
+      return json(200, { token: 'fx-token', email: user.email });
+    }
     if (pathname === '/api/files/manager') {
       const action = u.searchParams.get('action');
       if (action === 'index') {
@@ -134,6 +141,10 @@ export function fakeApi({ filex = fakeFilex(), connected = true, origin = 'https
       keys: async () => [...store.keys()],
     },
     toast: { success: (m) => record('toast.success', [m]), info: (m) => record('toast.info', [m]), warning: (m) => record('toast.warning', [m]), error: (m) => record('toast.error', [m]) },
+    oauth: {
+      createState: async () => { record('oauth.createState', []); return 'st-1'; },
+      getRedirectUri: async () => `https://mail.example.com/${locale}/plugins/oauth/callback`,
+    },
     proxy: {
       accounts: async () => (connected ? [{ credentialId: 'filex', scope: 'user', origin, username: '', connected: true }] : []),
       connect: async (...args) => { record('proxy.connect', args); return { connected, origin }; },
@@ -141,7 +152,23 @@ export function fakeApi({ filex = fakeFilex(), connected = true, origin = 'https
       fetch: async (cred, url, init) => {
         record('proxy.fetch', [cred, url, init]);
         if (!url.startsWith(origin)) return { status: 403, ok: false, headers: {}, body: '', proxyError: 'wrong_origin' };
-        return filex.handle(url, init);
+        const res = await filex.handle(url, init);
+        if (!init || !init.capture) return res;
+        // The webmail's credential proxy: keeps the secret, hands back the rest.
+        let body = null;
+        try {
+          body = JSON.parse(res.body);
+        } catch {
+          body = null;
+        }
+        if (!res.ok || !body || typeof body !== 'object') return { ...res, body: JSON.stringify({ captured: false }) };
+        const secret = body[init.capture.secret];
+        if (typeof secret !== 'string' || !secret) return { ...res, body: JSON.stringify({ ...body, captured: false }) };
+        api.captured = { secret, username: init.capture.username ? body[init.capture.username] : undefined };
+        const rest = { ...body };
+        delete rest[init.capture.secret];
+        if (init.capture.username) delete rest[init.capture.username];
+        return { ...res, body: JSON.stringify({ ...rest, captured: true }) };
       },
     },
     ui: {

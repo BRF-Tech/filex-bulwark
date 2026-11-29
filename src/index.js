@@ -11,6 +11,7 @@
 
 import { setApi } from './lib/host.js';
 import { connectedAccount } from './lib/client.js';
+import { finishAllow } from './lib/connect.js';
 import { attachFiles, emlName, insertLinks, isLarge } from './lib/actions.js';
 import { errorText } from './lib/errors.js';
 import { PluginDialog } from './ui/dialog.js';
@@ -118,9 +119,21 @@ export async function activate(api) {
   });
 }
 
+/**
+ * The webmail's OAuth callback: filex sent the person back with a code (or
+ * with access_denied). The exchange runs on its own: an observer hook has a
+ * few seconds, and the settings section waits for the outcome it writes.
+ */
+export function onOAuthCallback(api, payload) {
+  finishAllow(api, payload).catch((err) => api.log.warn('connect: exchange failed', err));
+}
+
 export const hooks = {
   onAction: (payload) => (bg ? onAction(bg, payload) : undefined),
   onBeforeBlobUpload: (payload) => (bg ? offerLargeUpload(bg, payload) : undefined),
+  onOAuthCallback: (payload) => {
+    if (bg) onOAuthCallback(bg, payload);
+  },
 };
 
 export const slots = {

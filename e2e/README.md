@@ -1,7 +1,9 @@
 # End-to-end checks
 
 `flows.js` drives the plugin in a running Bulwark with Playwright: connecting
-with a key (and with a wrong one), attaching from filex, inserting links, the
+with "Allow" on filex's sign-in page (`allow`, filex 0.63 and later: set
+`FILEX_USER` and `FILEX_PASSWORD_FILE` for the filex account), with a key (and
+with a wrong one), attaching from filex, inserting links, the
 25 MB attach limit, saving an attachment and a message into a chosen folder,
 and offering a large attachment as a link. `install.js` uploads `filex.zip`
 as an admin plugin and turns it on for everyone.

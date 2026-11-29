@@ -1,7 +1,7 @@
 // The filex plugin in a running Bulwark, driven end to end with Playwright.
 //
 //   node e2e/flows.js <step> [light|dark] [en|tr] [narrow]
-//   steps: connect, badkey, attach, link, chooser, save, savemsg, offload, settings, addons, look
+//   steps: connect, allow, badkey, attach, link, chooser, save, savemsg, offload, settings, addons, look
 //
 // Environment:
 //   BULWARK_URL            the webmail, e.g. https://mail.example.com
@@ -9,6 +9,8 @@
 //   BULWARK_PASSWORD_FILE  a file holding its password
 //   FILEX_URL              the filex the plugin connects to
 //   FILEX_KEY_FILE         a file holding a filex API key (Read, Write)
+//   FILEX_USER             (allow) the filex account that signs in on filex's page
+//   FILEX_PASSWORD_FILE    (allow) a file holding its password
 //   TEST_SUBJECT           subject of a message in the inbox with a PDF attachment
 //   TEST_ATTACHMENT        that attachment's name
 //   PICK                   "folder/file" to pick in the attach steps
@@ -97,6 +99,44 @@ async function connect(page) {
   await f.waitForSelector('text=/Connected to|olarak bağlı/', { timeout: 30000 });
   log('connected:', (await f.locator('text=/Connected to|olarak bağlı/').first().innerText()).trim());
   await shot(page, 'connected');
+}
+
+// "Allow" (filex 0.63): Bulwark approves the server, filex opens in a new tab,
+// the account signs in there and allows Bulwark, and the tab goes back to the
+// webmail's callback; the settings section then says the account is connected.
+async function allow(page) {
+  const f = await openSettings(page);
+  await f.getByText(/Connect filex|filex.i bağla|Connected to|bağlı/).first().waitFor({ timeout: 30000 });
+  const disc = f.getByRole('button', { name: /^(Disconnect|Bağlantıyı kes)$/ });
+  if (await disc.count()) {
+    await disc.click();
+    await f.locator('input[type=url]').waitFor({ timeout: 20000 });
+    log('disconnected first');
+  }
+  await f.fill('input[type=url]', FILEX);
+  await f.getByRole('button', { name: /^(Connect filex|filex'i bağla)$/ }).click();
+  // Bulwark's window, sign-in mode: the server only.
+  const go = page.locator('[role=dialog] button[type=submit]');
+  await go.waitFor({ timeout: 20000 });
+  await shot(page, 'approve-server');
+  const opened = page.context().waitForEvent('page', { timeout: 30000 });
+  await go.click();
+  const tab = await opened;
+  await tab.waitForLoadState('domcontentloaded');
+  log('filex tab', new URL(tab.url()).origin + new URL(tab.url()).pathname);
+  const pw = fs.readFileSync(process.env.FILEX_PASSWORD_FILE, 'utf8').trim();
+  await tab.getByLabel(/e-?mail|kullanıcı adı/i).fill(process.env.FILEX_USER || '');
+  await tab.getByLabel(/password|parola/i).fill(pw);
+  await tab.getByRole('button', { name: /^(Sign in|Oturum aç)$/ }).first().click();
+  await tab.getByTestId('connect-consent').waitFor({ timeout: 30000 });
+  log('question:', (await tab.getByTestId('connect-title').innerText()).trim());
+  await tab.screenshot({ path: `out/${tag}-consent.png` });
+  await tab.getByTestId('connect-allow').click();
+  await tab.waitForURL(/\/plugins\/oauth\/callback/, { timeout: 30000 });
+  log('back at', new URL(tab.url()).pathname);
+  await f.getByText(/Connected to|olarak bağlı/).first().waitFor({ timeout: 45000 });
+  log('connected:', (await f.locator('text=/Connected to|olarak bağlı/').first().innerText()).trim());
+  await shot(page, 'connected-allow');
 }
 
 async function badKey(page) {
@@ -288,6 +328,7 @@ async function look(page) {
   try {
     await signIn(page);
     if (step === 'connect') await connect(page);
+    else if (step === 'allow') await allow(page);
     else if (step === 'look') await look(page);
     else if (step === 'attach' || step === 'link') {
       await openComposer(page);

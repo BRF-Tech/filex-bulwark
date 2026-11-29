@@ -11,7 +11,7 @@ describe('activate', () => {
     const surfaces = api.calls('ui.setActions').map((c) => c.args[0]);
     expect(surfaces).toEqual(['attachment-menu', 'reader-actions', 'composer-attach-menu']);
     expect(Object.keys(slots)).toEqual(['settings-section', 'plugin-dialog']);
-    expect(Object.keys(hooks)).toEqual(['onAction', 'onBeforeBlobUpload']);
+    expect(Object.keys(hooks)).toEqual(['onAction', 'onBeforeBlobUpload', 'onOAuthCallback']);
   });
 });
 

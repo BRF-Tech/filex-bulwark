@@ -27,20 +27,37 @@ manager of its own.
 
 In a frame filex keeps its own sign-in. When Bulwark and filex run under the
 same site (`mail.example.com` and `files.example.com`) the filex session
-carries over; across different sites the browser's third-party cookie rules
-apply, and filex may ask you to sign in once in a new tab.
+carries over, and filex 0.63 signs in with single sign-on from the frame in a
+window of its own (the identity provider's page cannot be shown in a frame).
+Across different sites the browser's third-party cookie rules apply, and filex
+may ask you to sign in once in a new tab.
 
 ## Connecting
 
-1. In filex, open your account menu > **API keys** and create a key with
-   *Read* and *Write*. The plugin never deletes anything, so *Delete* is not
-   needed.
-2. In Bulwark, open *Settings > Plugins > filex*, enter your filex address and
-   choose **Connect filex**. Bulwark asks for the key in its own window.
+1. In Bulwark, open *Settings > Plugins > filex*, enter your filex address and
+   choose **Connect filex**. Bulwark asks you to confirm the server in its own
+   window.
+2. filex opens in a new tab. Sign in there however your filex signs you in
+   (password, single sign-on, passkey) and answer **Allow** to *Connect Bulwark
+   Mail to filex?*. The tab goes back to Bulwark, and the section says which
+   account is connected.
 
-The key is kept by the Bulwark server and added to the requests the plugin
-makes through Bulwark's credential proxy; the plugin never sees it.
+filex hands Bulwark a one-time code, and the Bulwark server exchanges it for a
+key of your own (filex 0.63 and later; *Connecting an app with Allow* in
+filex's docs/INTEGRATION.md). The key can read and write - the plugin never
+deletes anything - and appears in filex under **API keys** as *Bulwark Mail
+(your webmail's address)*.
+
+**An older filex** has no *Allow*: the plugin asks for an API key instead, in
+Bulwark's window. Create one in filex under your account menu > **API keys**,
+with *Read* and *Write*.
+
+Either way the key is kept by the Bulwark server and added to the requests the
+plugin makes through Bulwark's credential proxy; the plugin never sees it.
 Disconnecting removes it from Bulwark; revoke it in filex as well.
+
+A filex with **trusted return addresses** set (*Admin > Identity providers*)
+connects apps back only to those: add your Bulwark address there.
 
 An admin can fix the filex server for everyone in the plugin's settings
 (`serverUrl`). A filex on the local network needs its address in
@@ -63,6 +80,7 @@ connects).
 | Permission | Why |
 |---|---|
 | `http:proxy` | every request to your filex goes through Bulwark's credential proxy |
+| `http:fetch` | Bulwark's sign-in callback (`oauth`, `onOAuthCallback`) that brings filex's one-time code back; the plugin declares no site of its own to fetch |
 | `ui:settings-section` | the connect / disconnect section |
 | `ui:toolbar` | *Save message to filex* in the message toolbar |
 | `ui:composer-toolbar` | *From filex* in the composer's Attach menu |
@@ -75,7 +93,9 @@ connects).
 
 The plugin uses filex's public endpoints only: `/api/auth/me`,
 `/api/files/manager` (`index`, `newfolder`, `download`), the staged upload
-`/api/files/upload/*` and `/api/files/share`. Tested with filex 0.61.
+`/api/files/upload/*`, `/api/files/share` and, to connect with *Allow*,
+`/api/auth/connect/exchange`. Tested with filex 0.61 (API key) and 0.63
+(*Allow*).
 
 ## Development
 
