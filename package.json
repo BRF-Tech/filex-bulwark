@@ -1,6 +1,6 @@
 {
   "name": "filex-bulwark",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "filex for Bulwark Mail: save attachments and messages to filex, and send large files as filex links.",
   "license": "MIT",

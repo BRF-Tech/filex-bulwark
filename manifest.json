@@ -1,7 +1,7 @@
 {
   "id": "filex",
   "name": "filex",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "BRF Tech",
   "description": "Connect your filex: attach files from it, save attachments and whole messages to it, and send large files as filex links instead of attachments. You connect by signing in to filex and allowing it (an older filex asks for an API key); the key stays on the webmail server.",
   "type": "ui-extension",
