@@ -1,7 +1,7 @@
 // The filex plugin in a running Bulwark, driven end to end with Playwright.
 //
 //   node e2e/flows.js <step> [light|dark] [en|tr] [narrow]
-//   steps: connect, allow, badkey, attach, link, chooser, save, savemsg, offload, settings, addons, look
+//   steps: status, connect, allow, disconnect, badkey, attach, link, chooser, save, savemsg, offload, settings, addons, look
 //
 // Environment:
 //   BULWARK_URL            the webmail, e.g. https://mail.example.com
@@ -14,6 +14,10 @@
 //   TEST_SUBJECT           subject of a message in the inbox with a PDF attachment
 //   TEST_ATTACHMENT        that attachment's name
 //   PICK                   "folder/file" to pick in the attach steps
+//   BULWARK_LOGIN_PATH     the password sign-in page (default /<lang>/login; Bulwark 1.22
+//                          has no language prefix, and a sign-in page that sends people to
+//                          SSO by itself may need e.g. /login?password=1)
+//   PLUGIN_ID, PLUGIN_NAME the plugin under test when it is not installed as "filex"
 // Screenshots land in out/.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -29,6 +33,9 @@ for (const [k, v] of Object.entries({ BULWARK_URL: BASE, BULWARK_USER: USER, FIL
 const [step = 'look', theme = 'light', lang = 'en', width = 'wide'] = process.argv.slice(2);
 const tag = `${step}-${lang}-${theme}${width === 'narrow' ? '-narrow' : ''}`;
 const log = (...a) => console.log(`[${tag}]`, ...a);
+const PLUGIN_ID = process.env.PLUGIN_ID || 'filex';
+const PLUGIN_NAME = process.env.PLUGIN_NAME || 'filex';
+const LOGIN_PATH = process.env.BULWARK_LOGIN_PATH || `/${lang}/login`;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function shot(page, name) {
@@ -44,7 +51,7 @@ async function frameTitles(page) {
 
 async function signIn(page) {
   const pw = fs.readFileSync(process.env.BULWARK_PASSWORD_FILE, 'utf8').trim();
-  await page.goto(`${BASE}/${lang}/login`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}${LOGIN_PATH}`, { waitUntil: 'networkidle' });
   await page.fill('#username', USER);
   await page.fill('#password', pw);
   await page.click('button[type=submit]');
@@ -54,8 +61,8 @@ async function signIn(page) {
 
 async function slotFrame(page, part, timeout = 30000) {
   const sel = part === 'dialog'
-    ? '[role=dialog] iframe[title="plugin-filex-slot"]'
-    : 'iframe[title="plugin-filex-slot"]';
+    ? `[role=dialog] iframe[title="plugin-${PLUGIN_ID}-slot"]`
+    : `iframe[title="plugin-${PLUGIN_ID}-slot"]`;
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     const handles = await page.$$(sel);
@@ -72,7 +79,7 @@ async function slotFrame(page, part, timeout = 30000) {
 async function openSettings(page) {
   await page.goto(`${BASE}/${lang}/settings`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3000);
-  const nav = page.locator('nav, aside').getByText(/^filex$/).first();
+  const nav = page.locator('nav, aside').getByText(new RegExp(`^${esc(PLUGIN_NAME)}$`)).first();
   await nav.scrollIntoViewIfNeeded();
   await nav.click();
   await page.waitForTimeout(3000);
@@ -137,6 +144,28 @@ async function allow(page) {
   await f.getByText(/Connected to|olarak bağlı/).first().waitFor({ timeout: 45000 });
   log('connected:', (await f.locator('text=/Connected to|olarak bağlı/').first().innerText()).trim());
   await shot(page, 'connected-allow');
+}
+
+// Read only: what the settings section says about the connection.
+async function statusStep(page) {
+  const f = await openSettings(page);
+  const line = f.getByText(/Connect filex|filex.i bağla|Connected to|bağlı/).first();
+  await line.waitFor({ timeout: 30000 });
+  const connected = await f.locator('text=/Connected to|olarak bağlı/').count();
+  log('status:', connected ? (await f.locator('text=/Connected to|olarak bağlı/').first().innerText()).trim() : 'not connected');
+}
+
+async function disconnectStep(page) {
+  const f = await openSettings(page);
+  await f.getByText(/Connect filex|filex.i bağla|Connected to|bağlı/).first().waitFor({ timeout: 30000 });
+  const disc = f.getByRole('button', { name: /^(Disconnect|Bağlantıyı kes)$/ });
+  if (!(await disc.count())) {
+    log('not connected');
+    return;
+  }
+  await disc.click();
+  await f.locator('input[type=url]').waitFor({ timeout: 20000 });
+  log('disconnected');
 }
 
 async function badKey(page) {
@@ -329,6 +358,8 @@ async function look(page) {
     await signIn(page);
     if (step === 'connect') await connect(page);
     else if (step === 'allow') await allow(page);
+    else if (step === 'disconnect') await disconnectStep(page);
+    else if (step === 'status') await statusStep(page);
     else if (step === 'look') await look(page);
     else if (step === 'attach' || step === 'link') {
       await openComposer(page);
