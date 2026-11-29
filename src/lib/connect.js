@@ -58,11 +58,17 @@ export function connectUrl(base, { state, challenge, redirectUri, name = APP_NAM
 }
 
 /**
- * Whether this filex connects with "Allow": its exchange answers an empty
- * request with a 400 of its own. A filex without it answers 404 (or 405),
- * and the plugin asks for an API key instead.
+ * How this filex connects, from what its exchange answers an empty request:
+ *
+ *   'allow'    - "Allow" on its sign-in page: a 400 of its own;
+ *   'disabled' - it has "Allow", but its administrator has not turned it on:
+ *                filex 0.63 connects no app until its trusted return addresses
+ *                list one (403 connect_not_enabled). Sending the person to
+ *                filex would only show them a refusal;
+ *   'key'      - a filex without it (404 or 405), or no answer: the plugin
+ *                asks for an API key instead.
  */
-export async function supportsAllow(api, base) {
+export async function allowSupport(api, base) {
   let res;
   try {
     res = await api.proxy.fetch(CREDENTIAL, `${base}${EXCHANGE_PATH}`, {
@@ -71,12 +77,22 @@ export async function supportsAllow(api, base) {
       body: '{}',
     });
   } catch {
-    return false;
+    return 'key';
   }
-  if (!res || res.proxyError) return false;
-  if (res.status !== 400) return false;
+  if (!res || res.proxyError) return 'key';
   const text = typeof res.body === 'string' ? res.body : JSON.stringify(res.body || {});
-  return /authorization|json/i.test(text);
+  if (res.status === 403 && /"connect_not_enabled"/.test(text)) return 'disabled';
+  if (res.status !== 400) return 'key';
+  return /authorization|json/i.test(text) ? 'allow' : 'key';
+}
+
+/** The webmail's own origin: what a filex administrator adds to its trusted return addresses. */
+export async function webmailOrigin(api) {
+  try {
+    return new URL(await api.oauth.getRedirectUri()).origin;
+  } catch {
+    return '';
+  }
 }
 
 /** Keeps what the exchange needs, under the state the webmail made. */

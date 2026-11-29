@@ -1,6 +1,7 @@
 import { createHash, webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { APP_NAME, connectUrl, finishAllow, pkcePair, RESULT_KEY, SCOPE, startAllow, supportsAllow } from '../src/lib/connect.js';
+import { allowSupport, APP_NAME, connectUrl, finishAllow, pkcePair, RESULT_KEY, SCOPE, startAllow, webmailOrigin } from '../src/lib/connect.js';
 import { onOAuthCallback } from '../src/index.js';
 import { fakeApi, fakeFilex } from './fake.mjs';
 
@@ -26,18 +27,42 @@ describe('connectUrl', () => {
   });
 });
 
-describe('supportsAllow', () => {
-  it('is true for a filex whose exchange answers an empty request itself', async () => {
+describe('allowSupport', () => {
+  it('is allow for a filex whose exchange answers an empty request itself', async () => {
     const api = fakeApi();
-    expect(await supportsAllow(api, BASE)).toBe(true);
+    expect(await allowSupport(api, BASE)).toBe('allow');
   });
-  it('is false for an older filex, which has no such route', async () => {
+  it('is disabled for a filex that lists no trusted return address (403 connect_not_enabled)', async () => {
+    const api = fakeApi({ filex: fakeFilex({ allow: 'disabled' }) });
+    expect(await allowSupport(api, BASE)).toBe('disabled');
+    expect(api.calls('ui.openExternalUrl')).toHaveLength(0);
+  });
+  it('is key for an older filex, which has no such route', async () => {
     const api = fakeApi({ filex: fakeFilex({ allow: false }) });
-    expect(await supportsAllow(api, BASE)).toBe(false);
+    expect(await allowSupport(api, BASE)).toBe('key');
   });
-  it('is false when the proxy refuses', async () => {
+  it('is key when the proxy refuses', async () => {
     const api = fakeApi({ origin: 'https://other.example.com' });
-    expect(await supportsAllow(api, BASE)).toBe(false);
+    expect(await allowSupport(api, BASE)).toBe('key');
+  });
+});
+
+describe('webmailOrigin', () => {
+  it('is the origin a filex administrator adds to the trusted return addresses', async () => {
+    expect(await webmailOrigin(fakeApi())).toBe('https://mail.example.com');
+  });
+});
+
+describe('the words for a filex that has not turned Allow on', () => {
+  it('say in both languages who adds which address where', async () => {
+    const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+    for (const [lang, where] of [['en', 'Trusted return addresses'], ['tr', 'Güvenilen dönüş adresleri']]) {
+      const said = manifest.locales[lang]['connect.notEnabled'];
+      expect(said, lang).toContain('{host}');
+      expect(said, lang).toContain('{origin}');
+      expect(said, lang).toContain(where);
+      expect(manifest.locales[lang]['connect.thisWebmail'], lang).toBeTruthy();
+    }
   });
 });
 

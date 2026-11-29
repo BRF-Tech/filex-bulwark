@@ -34,10 +34,15 @@ may ask you to sign in once in a new tab.
 
 ## Connecting
 
-1. In Bulwark, open *Settings > Plugins > filex*, enter your filex address and
+1. **Once, the filex administrator trusts Bulwark's address**: in filex,
+   *Admin > Identity providers > Trusted return addresses*, add the origin you
+   open Bulwark at (`https://mail.example.com`, no path). filex 0.63 connects
+   no app until its list holds one - secure by default - and until then the
+   plugin says so in its settings section and opens nothing.
+2. In Bulwark, open *Settings > Plugins > filex*, enter your filex address and
    choose **Connect filex**. Bulwark asks you to confirm the server in its own
    window.
-2. filex opens in a new tab. Sign in there however your filex signs you in
+3. filex opens in a new tab. Sign in there however your filex signs you in
    (password, single sign-on, passkey) and answer **Allow** to *Connect Bulwark
    Mail to filex?*. The tab goes back to Bulwark, and the section says which
    account is connected.
@@ -56,8 +61,9 @@ Either way the key is kept by the Bulwark server and added to the requests the
 plugin makes through Bulwark's credential proxy; the plugin never sees it.
 Disconnecting removes it from Bulwark; revoke it in filex as well.
 
-A filex with **trusted return addresses** set (*Admin > Identity providers*)
-connects apps back only to those: add your Bulwark address there.
+filex connects apps back only to its **trusted return addresses**: a Bulwark
+whose address is not on the list is refused on filex's page with the address
+named, and a filex with no list at all connects nothing (step 1).
 
 An admin can fix the filex server for everyone in the plugin's settings
 (`serverUrl`). A filex on the local network needs its address in

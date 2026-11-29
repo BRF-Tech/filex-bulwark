@@ -51,9 +51,13 @@ export function fakeFilex({ storage = 'Files', chunkSize = 8 * 1024 * 1024, user
     log.push({ method, path: pathname + u.search, headers: init.headers || {} });
     if (fail[pathname]) return json(fail[pathname], { error: 'forced' });
     if (pathname === '/api/auth/me') return json(200, { user });
-    // "Allow" (filex 0.63): a filex before it has no such route.
+    // "Allow" (filex 0.63): a filex before it has no such route, and one whose
+    // administrator lists no trusted return address keeps the door closed.
     if (pathname === '/api/auth/connect/exchange' && method === 'POST') {
       if (!allow) return json(404, { error: 'no route' });
+      if (allow === 'disabled') {
+        return json(403, { error: 'connect_not_enabled', message: 'This filex connects no app with Allow yet.', reason: 'no_list' });
+      }
       const req = JSON.parse(init.body || '{}');
       if (req.code !== 'good-code' || !req.verifier || !req.redirect_uri) return json(400, { error: 'unknown or expired authorization' });
       return json(200, { token: 'fx-token', email: user.email });

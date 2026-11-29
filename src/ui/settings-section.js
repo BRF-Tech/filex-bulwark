@@ -13,7 +13,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from 're
 import { Alert, Button, Field, Input, Row, Section, Stack, Text } from '@plugin-host/ui';
 import hostApi from '@plugin-host';
 import { adminServer, CREDENTIAL, connectedAccount, forgetServer, rememberServer, serverBase, whoAmI } from '../lib/client.js';
-import { RESULT_KEY, startAllow, supportsAllow } from '../lib/connect.js';
+import { allowSupport, RESULT_KEY, startAllow, webmailOrigin } from '../lib/connect.js';
 import { errorText } from '../lib/errors.js';
 import { hostOf, normaliseServer, originOf } from '../lib/paths.js';
 
@@ -121,9 +121,17 @@ export function SettingsSection() {
         return;
       }
       const chosen = originOf(base) === approved.origin ? base : approved.origin;
-      if (await supportsAllow(api, chosen)) {
+      const how = await allowSupport(api, chosen);
+      if (how === 'allow') {
         const url = await startAllow(api, chosen);
         setState({ phase: 'waiting', base: chosen, url, since: Date.now() - 1000 });
+        return;
+      }
+      if (how === 'disabled') {
+        // filex 0.63 connects no app until its administrator trusts the
+        // webmail's address: say who does what, and open nothing.
+        await api.proxy.disconnect(CREDENTIAL).catch(() => {});
+        setError(t('connect.notEnabled', { host: hostOf(chosen), origin: (await webmailOrigin(api)) || t('connect.thisWebmail') }));
         return;
       }
       await connectWithKey(chosen, approved.origin);
