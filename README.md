@@ -38,7 +38,11 @@ may ask you to sign in once in a new tab.
    *Admin > Identity providers > Trusted return addresses*, add the origin you
    open Bulwark at (`https://mail.example.com`, no path). filex 0.63 connects
    no app until its list holds one - secure by default - and until then the
-   plugin says so in its settings section and opens nothing.
+   plugin says so in its settings section and opens nothing. filex's
+   `FILEX_AUTH_RETURN_ORIGINS` variable only seeds that list at filex's first
+   start: an origin added to the variable later does nothing until
+   `filex settings reseed auth.return_origins` and a restart, so add it on the
+   page instead.
 2. In Bulwark, open *Settings > Plugins > filex*, enter your filex address and
    choose **Connect filex**. Bulwark asks you to confirm the server in its own
    window.
