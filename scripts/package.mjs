@@ -20,7 +20,9 @@ function collect(dir, prefix, out) {
 }
 
 const files = collect(dist, '', {});
-const zip = zipSync(files, { level: 9, mtime: new Date('2026-01-01T00:00:00Z') });
+// ZIP entries carry a DOS time, which fflate takes from the Date's local
+// fields: a fixed local time gives the same bytes in every time zone.
+const zip = zipSync(files, { level: 9, mtime: new Date(2026, 0, 1, 0, 0, 0) });
 const target = path.join(root, 'filex.zip');
 writeFileSync(target, zip);
 console.log(`filex.zip: ${Object.keys(files).length} files, ${zip.length} bytes`);

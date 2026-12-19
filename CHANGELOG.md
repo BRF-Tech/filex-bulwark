@@ -6,6 +6,10 @@
   filex: uploading the plugin, the Bulwark and filex settings it needs, and
   updating it.
 - Releases are published on GitHub with `filex.zip` and its SHA-256 attached.
+- `filex.zip` comes out the same byte for byte whatever the build machine's
+  time zone (the ZIP's file times are now fixed in local time).
+- The manifest names the license (MIT) and a few tags for the Bulwark
+  extension directory.
 - No change in what the plugin does.
 
 ## 0.2.1 - 2026-11-29
