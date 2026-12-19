@@ -14,6 +14,60 @@ Connect [filex](https://filex.sh), the self-hosted file manager, to
 Uploads use filex's resumable chunked upload, so they work on every filex
 storage (local disks, S3, SFTP, WebDAV, a NAS).
 
+## Install
+
+You need Bulwark Mail 1.15 or later (tested with 1.22) and filex 0.61 or later
+(0.63 or later to connect with *Allow*). Every step below is for the people
+who run your Bulwark and your filex.
+
+### 1. Bulwark: let plugins run
+
+- Plugins must be on for users: in the admin panel (`/admin`), *Plugins* >
+  *Plugins* (the policy switch `features.pluginsEnabled`). Bulwark offers to
+  turn it on when you install your first plugin.
+- Bulwark's *No third-party traffic* mode (`NO_THIRD_PARTY_TRAFFIC`) must be
+  off: it allows no account a user connects, and the plugin keeps each user's
+  filex key as such an account.
+- If your filex is on a private network (a LAN address, a `.lan` or `.local`
+  name), list its origin in Bulwark's `PLUGIN_PROXY_PRIVATE_ORIGINS`, for
+  example `PLUGIN_PROXY_PRIVATE_ORIGINS=https://files.lan`. Bulwark's proxy
+  refuses private addresses otherwise. A filex on a public address needs
+  nothing here.
+
+### 2. Bulwark: install the plugin
+
+1. Download `filex.zip` from the
+   [latest release](https://github.com/BRF-Tech/filex-bulwark/releases/latest).
+   `filex.zip.sha256` next to it holds its SHA-256
+   (`sha256sum -c filex.zip.sha256`). To build it yourself instead:
+   `npm ci && npm run package`; the same commit gives the same file.
+2. In the admin panel, *Plugins* > **Upload plugin**, and choose `filex.zip`.
+   Bulwark lists what the plugin may do (see [Permissions](#permissions)); answer
+   **Install**.
+3. Turn filex on. Open it to choose whether it is *Always on* for everyone or
+   users turn it on themselves, and, if everyone uses the same filex, to set
+   **filex server** (`serverUrl`): users then connect to that server without
+   typing its address.
+
+**Updating:** upload the newer `filex.zip` the same way. Bulwark keeps the
+plugin's settings and each user's connection, and asks you again only when
+the new version wants a permission the old one did not have.
+
+### 3. filex: trust your Bulwark
+
+- **Trusted return addresses** (filex 0.63 and later): in filex, *Admin* >
+  *Identity providers* > *Trusted return addresses*, add the origin you open
+  Bulwark at (`https://mail.example.com`, no path). filex connects no app
+  until this list holds one. The `FILEX_AUTH_RETURN_ORIGINS` variable
+  (`auth.return_origins`) only seeds the list at filex's first start; an
+  origin you add to the variable later needs
+  `filex settings reseed auth.return_origins` and a restart, so add it on the
+  page instead.
+- **Showing filex inside Bulwark** (optional, see below): filex must allow
+  Bulwark to frame it, `FILEX_FRAME_ANCESTORS=https://mail.example.com`.
+
+Each user then connects their own filex account (see [Connecting](#connecting)).
+
 ## Browsing filex inside Bulwark
 
 filex's own interface, with all of its features, can sit in Bulwark's
@@ -73,7 +127,7 @@ An admin can fix the filex server for everyone in the plugin's settings
 (`serverUrl`). A filex on the local network needs its address in
 `PLUGIN_PROXY_PRIVATE_ORIGINS`, and the plugin doesn't run while Bulwark's
 *No third-party traffic* mode is on (the mode allows no account a user
-connects).
+connects); see [Install](#install).
 
 ## Settings
 
@@ -116,6 +170,14 @@ npm run build     # dist/index.js, the bundle Bulwark loads
 npm run check     # the extension directory's review rules
 npm run package   # filex.zip, for Admin > Plugins > Upload
 ```
+
+`e2e/` drives the plugin in a running Bulwark with Playwright; see
+[e2e/README.md](e2e/README.md).
+
+Every pull request runs the tests, the build, the review rules and the
+packaging (`.github/workflows/ci.yml`). A release is published by hand from
+the version in `package.json` and `manifest.json`, which must agree, with a
+`CHANGELOG.md` section for it (`.github/workflows/release.yml`).
 
 ## License
 
