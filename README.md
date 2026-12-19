@@ -47,7 +47,8 @@ who run your Bulwark and your filex.
 3. Turn filex on. Open it to choose whether it is *Always on* for everyone or
    users turn it on themselves, and, if everyone uses the same filex, to set
    **filex server** (`serverUrl`): users then connect to that server without
-   typing its address.
+   typing its address. A filex under a path (`FILEX_BASE_PATH=/filex`) is set
+   with it, `https://mail.example.com/filex`.
 
 **Updating:** upload the newer `filex.zip` the same way. Bulwark keeps the
 plugin's settings and each user's connection, and asks you again only when
@@ -124,7 +125,13 @@ whose address is not on the list is refused on filex's page with the address
 named, and a filex with no list at all connects nothing (step 1).
 
 An admin can fix the filex server for everyone in the plugin's settings
-(`serverUrl`). A filex on the local network needs its address in
+(`serverUrl`). Bulwark keeps only the origin of a connected account, so the
+path of a filex under one (`https://mail.example.com/filex`) comes from that
+setting, or from the address the user typed, which reaches their other
+browsers through Bulwark's settings sync (Bulwark 1.22 and later, with
+settings sync on). With neither, a browser the user did not connect in calls
+the origin, and the settings ask for filex's full address: set `serverUrl`
+for a filex under a path. A filex on the local network needs its address in
 `PLUGIN_PROXY_PRIVATE_ORIGINS`, and the plugin doesn't run while Bulwark's
 *No third-party traffic* mode is on (the mode allows no account a user
 connects); see [Install](#install).

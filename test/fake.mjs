@@ -14,7 +14,11 @@ export function translate(locale = 'en') {
 }
 
 /** An in-memory filex: storages, folders, files, staged uploads, links. */
-export function fakeFilex({ storage = 'Files', chunkSize = 8 * 1024 * 1024, user = { email: 'me@example.com', display_name: 'Me', username: 'me' }, allow = true } = {}) {
+// `basePath`: a filex served under a path (FILEX_BASE_PATH), strictly: a
+// request outside it reaches the site at that origin instead, here a webmail
+// answering its own 404 page. Left out, the fake answers with and without
+// /filex, as it always did.
+export function fakeFilex({ storage = 'Files', chunkSize = 8 * 1024 * 1024, user = { email: 'me@example.com', display_name: 'Me', username: 'me' }, allow = true, basePath } = {}) {
   const nodes = new Map([[`${storage}://`, { type: 'dir' }]]);
   const uploads = new Map();
   const shares = [];
@@ -46,8 +50,12 @@ export function fakeFilex({ storage = 'Files', chunkSize = 8 * 1024 * 1024, user
 
   async function handle(url, init = {}) {
     const u = new URL(url);
-    const pathname = u.pathname.replace(/^\/filex(?=\/)/, '');
     const method = (init.method || 'GET').toUpperCase();
+    if (typeof basePath === 'string' && !u.pathname.startsWith(`${basePath}/`)) {
+      log.push({ method, path: u.pathname + u.search, headers: init.headers || {}, outside: true });
+      return { status: 404, ok: false, headers: { 'content-type': 'text/html' }, body: '<!DOCTYPE html><html><body>404: This page could not be found.</body></html>' };
+    }
+    const pathname = typeof basePath === 'string' ? u.pathname.slice(basePath.length) : u.pathname.replace(/^\/filex(?=\/)/, '');
     log.push({ method, path: pathname + u.search, headers: init.headers || {} });
     if (fail[pathname]) return json(fail[pathname], { error: 'forced' });
     if (pathname === '/api/auth/me') return json(200, { user });
@@ -128,9 +136,10 @@ export function fakeFilex({ storage = 'Files', chunkSize = 8 * 1024 * 1024, user
 }
 
 /** A fake of the parts of the plugin api this plugin uses. */
-export function fakeApi({ filex = fakeFilex(), connected = true, origin = 'https://files.example.com', settings = {}, config = {}, locale = 'en', email = {} } = {}) {
+// `store`: the plugin's storage. Two fakes given the same Map are two
+// browsers of one account whose keys sync.
+export function fakeApi({ filex = fakeFilex(), connected = true, origin = 'https://files.example.com', settings = {}, config = {}, locale = 'en', email = {}, store = new Map() } = {}) {
   const calls = [];
-  const store = new Map();
   const record = (name, args) => calls.push({ name, args });
   const api = {
     calls: (name) => calls.filter((c) => c.name === name),
@@ -140,7 +149,7 @@ export function fakeApi({ filex = fakeFilex(), connected = true, origin = 'https
     config: { get: async () => config },
     storage: {
       get: async (k) => (store.has(k) ? store.get(k) : null),
-      set: async (k, v) => { store.set(k, v); },
+      set: async (k, v, options) => { record('storage.set', [k, v, options]); store.set(k, v); },
       remove: async (k) => { store.delete(k); },
       keys: async () => [...store.keys()],
     },

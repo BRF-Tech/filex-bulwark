@@ -12,7 +12,7 @@
 import { createElement as h, useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Button, Field, Input, Row, Section, Stack, Text } from '@plugin-host/ui';
 import hostApi from '@plugin-host';
-import { adminServer, CREDENTIAL, connectedAccount, forgetServer, rememberServer, serverBase, whoAmI } from '../lib/client.js';
+import { adminServer, CREDENTIAL, connectedAccount, forgetServer, rememberServer, SERVER_KEY, serverBase, whoAmI } from '../lib/client.js';
 import { allowSupport, RESULT_KEY, startAllow, webmailOrigin } from '../lib/connect.js';
 import { errorText } from '../lib/errors.js';
 import { hostOf, normaliseServer, originOf } from '../lib/paths.js';
@@ -38,12 +38,16 @@ export function SettingsSection() {
       setState({ phase: 'disconnected' });
       return;
     }
+    let base = account.origin;
     try {
-      const base = await serverBase(api);
+      base = await serverBase(api);
       const me = await whoAmI(api, base);
       setState({ phase: 'connected', base, user: me.email || me.username || me.name });
+      // An address kept before 0.2.3 stayed in the browser it was connected
+      // in: keeping it again takes it to the account's other browsers too.
+      if (base !== account.origin && base !== admin) await rememberServer(api, base).catch(() => {});
     } catch (err) {
-      setState({ phase: 'broken', base: account.origin });
+      setState({ phase: 'broken', base });
       setError(errorText(t, err));
     }
   }, [api, t]);
@@ -51,6 +55,16 @@ export function SettingsSection() {
   useEffect(() => {
     refresh().catch(() => setState({ phase: 'disconnected' }));
   }, [refresh]);
+
+  // The address can arrive after the section opened: settings sync brings it
+  // from the browser it was connected in (Bulwark 1.22 and later).
+  useEffect(() => {
+    if (typeof api.storage.onChange !== 'function') return undefined;
+    const off = api.storage.onChange(SERVER_KEY, () => {
+      refresh().catch(() => {});
+    });
+    return typeof off === 'function' ? off : undefined;
+  }, [api, refresh]);
 
   // While the person is in filex's tab: the background exchanges the code
   // (onOAuthCallback) and writes the outcome; this section looks for it.

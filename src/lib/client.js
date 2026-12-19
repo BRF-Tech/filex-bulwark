@@ -10,7 +10,8 @@ import { FilexError, errorFromResponse, asFilexError } from './errors.js';
 import { childOf, normaliseServer, originOf } from './paths.js';
 
 export const CREDENTIAL = 'filex';
-const SERVER_KEY = 'server';
+/** Where the address the person connected is kept (synced, see rememberServer). */
+export const SERVER_KEY = 'server';
 
 /** The admin's fixed server, or '' when users choose. */
 export async function adminServer(api) {
@@ -30,20 +31,36 @@ export async function connectedAccount(api) {
 }
 
 /**
- * The filex base URL to call: the address the user connected (kept with its
- * path, so a filex under https://example.com/filex works), checked against the
- * credential's origin, which is the only place the proxy sends the key to.
+ * The filex base URL to call, path included: a filex under
+ * https://example.com/filex answers there, not at the origin. The credential
+ * keeps only the origin (the one place the proxy sends the key to), so the
+ * path comes from, in this order:
+ *
+ *   1. the administrator's server, when it is on the connected origin: the
+ *      same in every browser of the account, and it follows a filex the
+ *      administrator moved to another path on that origin;
+ *   2. the address the person connected, kept with `{ sync: true }`: in the
+ *      browser they connected in, and in the account's other browsers when
+ *      settings sync is on (Bulwark 1.22 and later);
+ *   3. the origin alone.
  */
 export async function serverBase(api) {
   const account = await connectedAccount(api);
   if (!account) throw new FilexError('not_connected', 'filex is not connected');
+  const admin = await adminServer(api);
+  if (admin && originOf(admin) === account.origin) return admin;
   const stored = normaliseServer((await api.storage.get(SERVER_KEY).catch(() => '')) || '');
   if (stored && originOf(stored) === account.origin) return stored;
   return account.origin;
 }
 
+/**
+ * Keeps the address the person connected. `sync` takes it to the account's
+ * other browsers (Bulwark 1.22 and later, with settings sync on); an older
+ * Bulwark ignores the option and keeps it in this browser.
+ */
 export async function rememberServer(api, base) {
-  await api.storage.set(SERVER_KEY, base);
+  await api.storage.set(SERVER_KEY, base, { sync: true });
 }
 
 export async function forgetServer(api) {
@@ -98,9 +115,22 @@ function managerPath(action, params = {}) {
   return `/api/files/manager?${q.toString()}`;
 }
 
-/** Who the key belongs to: { email, name, username }. */
+/**
+ * Who the key belongs to: { email, name, username }. A 404 here is not a
+ * missing file: every filex answers /api/auth/me, so nothing at this address
+ * is filex (a filex under a path, called at its origin, reaches the site
+ * there instead): `not_filex`.
+ */
 export async function whoAmI(api, base) {
-  const me = await filexRequest(api, base, '/api/auth/me');
+  let me;
+  try {
+    me = await filexRequest(api, base, '/api/auth/me');
+  } catch (err) {
+    if (err instanceof FilexError && err.code === 'not_found') {
+      throw new FilexError('not_filex', `no filex at ${base}`, err.status, err.detail);
+    }
+    throw err;
+  }
   const user = (me && me.user) || {};
   return { email: user.email || '', name: user.display_name || '', username: user.username || '' };
 }

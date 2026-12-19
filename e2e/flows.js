@@ -1,7 +1,7 @@
 // The filex plugin in a running Bulwark, driven end to end with Playwright.
 //
 //   node e2e/flows.js <step> [light|dark] [en|tr] [narrow]
-//   steps: status, connect, allow, disconnect, badkey, attach, link, chooser, save, savemsg, offload, settings, addons, look
+//   steps: status, connect, allow, second, disconnect, badkey, attach, link, chooser, save, savemsg, offload, settings, addons, look
 //
 // Environment:
 //   BULWARK_URL            the webmail, e.g. https://mail.example.com
@@ -18,6 +18,7 @@
 //                          has no language prefix, and a sign-in page that sends people to
 //                          SSO by itself may need e.g. /login?password=1)
 //   PLUGIN_ID, PLUGIN_NAME the plugin under test when it is not installed as "filex"
+//   IGNORE_HTTPS_ERRORS=1  a test setup whose certificates come from its own CA
 // Screenshots land in out/.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -113,14 +114,18 @@ async function connect(page) {
 // webmail's callback; the settings section then says the account is connected.
 async function allow(page) {
   const f = await openSettings(page);
-  await f.getByText(/Connect filex|filex.i bağla|Connected to|bağlı/).first().waitFor({ timeout: 30000 });
+  // Connected, not connected, or connected with an address that does not answer (an alert and Disconnect).
+  await f.getByRole('button', { name: /^(Connect filex|filex'i bağla|Disconnect|Bağlantıyı kes)$/ }).first().waitFor({ timeout: 30000 });
   const disc = f.getByRole('button', { name: /^(Disconnect|Bağlantıyı kes)$/ });
   if (await disc.count()) {
     await disc.click();
-    await f.locator('input[type=url]').waitFor({ timeout: 20000 });
+    await f.getByRole('button', { name: /^(Connect filex|filex'i bağla)$/ }).waitFor({ timeout: 20000 });
     log('disconnected first');
   }
-  await f.fill('input[type=url]', FILEX);
+  // With the administrator's server set there is no address to type.
+  await f.getByRole('button', { name: /^(Connect filex|filex'i bağla)$/ }).waitFor({ timeout: 20000 });
+  if (await f.locator('input[type=url]').count()) await f.fill('input[type=url]', FILEX);
+  else log('server set by the administrator:', (await f.getByText(/^(Server|Sunucu): /).first().innerText().catch(() => '?')).trim());
   await f.getByRole('button', { name: /^(Connect filex|filex'i bağla)$/ }).click();
   // Bulwark's window, sign-in mode: the server only.
   const go = page.locator('[role=dialog] button[type=submit]');
@@ -144,6 +149,42 @@ async function allow(page) {
   await f.getByText(/Connected to|olarak bağlı/).first().waitFor({ timeout: 45000 });
   log('connected:', (await f.locator('text=/Connected to|olarak bağlı/').first().innerText()).trim());
   await shot(page, 'connected-allow');
+  // Bulwark pushes what syncs 2 s after a change; a browser closed sooner keeps it to itself.
+  await page.waitForTimeout(5000);
+}
+
+// A browser of the account that did not connect (each run is a new browser,
+// nothing in its storage): the settings say who is connected, and the attach
+// chooser lists filex through the proxy. Fails when either says otherwise, so
+// a filex under a path that this browser calls at its origin is red.
+async function secondBrowser(page) {
+  const kept = await page.evaluate(() => Object.keys(localStorage).filter((k) => /plugin.*filex/i.test(k)).length);
+  log('plugin keys in this browser before settings:', kept);
+  const f = await openSettings(page);
+  const line = f.getByText(/Connect filex|filex.i bağla|Connected to|olarak bağlı/).first();
+  await line.waitFor({ timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  const connected = f.locator('text=/Connected to|olarak bağlı/');
+  const alert = f.locator('[role=alert]');
+  if (!(await connected.count())) {
+    const said = (await alert.count()) ? (await alert.first().innerText()).trim() : 'no connection line';
+    await shot(page, 'settings-broken');
+    throw new Error(`settings in a second browser: ${said}`);
+  }
+  log('settings:', (await connected.first().innerText()).trim());
+  await shot(page, 'settings');
+  await openComposer(page);
+  await attachMenu(page);
+  const d = await slotFrame(page, 'dialog');
+  await d.locator('[role=listitem], [role=alert]').or(d.getByText(/^(This folder is empty\.|Bu klasör boş\.)$/)).first().waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1000);
+  if (await d.locator('[role=alert]').count()) {
+    await shot(page, 'chooser-broken');
+    throw new Error(`chooser in a second browser: ${(await d.locator('[role=alert]').first().innerText()).trim()}`);
+  }
+  const items = await d.getByRole('listitem').allInnerTexts();
+  log('chooser lists:', JSON.stringify(items.map((x) => x.trim().split('\n')[0]).slice(0, 8)));
+  await shot(page, 'chooser');
 }
 
 // Read only: what the settings section says about the connection.
@@ -351,6 +392,7 @@ async function look(page) {
     timezoneId: 'Europe/Istanbul',
     colorScheme: theme === 'dark' ? 'dark' : 'light',
     viewport: width === 'narrow' ? { width: 390, height: 844 } : { width: 1400, height: 900 },
+    ignoreHTTPSErrors: process.env.IGNORE_HTTPS_ERRORS === '1',
   });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error' || /filex/i.test(m.text())) log('console', m.type(), m.text().slice(0, 300)); });
@@ -358,6 +400,7 @@ async function look(page) {
     await signIn(page);
     if (step === 'connect') await connect(page);
     else if (step === 'allow') await allow(page);
+    else if (step === 'second') await secondBrowser(page);
     else if (step === 'disconnect') await disconnectStep(page);
     else if (step === 'status') await statusStep(page);
     else if (step === 'look') await look(page);

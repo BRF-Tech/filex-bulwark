@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.3 - 2026-12-19
+
+- A filex under a path (`FILEX_BASE_PATH=/filex`, for example
+  `https://mail.example.com/filex`) works in every browser of the account,
+  not only in the one it was connected in. The other browsers called filex
+  at its origin without the path and said "That file or folder is no longer
+  in filex". The path now comes from the administrator's *filex server* when
+  it is on the connected address, and the address a person connected is kept
+  with Bulwark's settings sync (Bulwark 1.22 and later, with settings sync
+  on), so it reaches their other browsers too. An address kept by an earlier
+  version is kept again this way the next time its settings are opened.
+- When no filex answers at the address the plugin calls, the settings say so
+  and ask for filex's full address, instead of saying that a file is gone.
+- The filex address field's hint gives an example with a path.
+
 ## 0.2.2 - 2026-12-19
 
 - The README has an install guide for anyone running their own Bulwark and
